@@ -43,4 +43,12 @@ public interface Scoreboard {
      * @throws IllegalArgumentException if the id is null
      */
     Optional<Match> getMatchById(UUID matchId);
+
+    /**
+     * Returns the total goals scored by a team in matches in progress. Team names are trimmed and compared
+     * ignoring case. Returns 0 if the team has no match in progress.
+     *
+     * @throws IllegalArgumentException if the team name is null or blank
+     */
+    long getGoalsScoredByTeam(String teamName);
 }

@@ -454,6 +454,199 @@ class ScoreboardServiceTest {
         }
     }
 
+    @Nested
+    class GoalsScoredByTeam {
+
+        @Test
+        void shouldReturnGoalsOfHomeTeam() {
+            // Arrange
+            startWithScore("Mexico", "Canada", 3, 1);
+
+            // Act
+            long goals = scoreboard.getGoalsScoredByTeam("Mexico");
+
+            // Assert
+            assertThat(goals).isEqualTo(3);
+        }
+
+        @Test
+        void shouldReturnGoalsOfAwayTeam() {
+            // Arrange
+            startWithScore("Mexico", "Canada", 3, 1);
+
+            // Act
+            long goals = scoreboard.getGoalsScoredByTeam("Canada");
+
+            // Assert
+            assertThat(goals).isEqualTo(1);
+        }
+
+        @Test
+        void shouldIgnoreGoalsOfOtherMatches() {
+            // Arrange
+            startWithScore("Mexico", "Canada", 3, 1);
+            startWithScore("Spain", "Brazil", 10, 2);
+
+            // Act
+            long goals = scoreboard.getGoalsScoredByTeam("Spain");
+
+            // Assert
+            assertThat(goals).isEqualTo(10);
+        }
+
+        @Test
+        void shouldReturnZeroForTeamThatHasNotScored() {
+            // Arrange
+            scoreboard.startMatch("Mexico", "Canada");
+
+            // Act
+            long goals = scoreboard.getGoalsScoredByTeam("Mexico");
+
+            // Assert
+            assertThat(goals).isZero();
+        }
+
+        @Test
+        void shouldReturnZeroForUnknownTeam() {
+            // Arrange
+            startWithScore("Mexico", "Canada", 3, 1);
+
+            // Act
+            long goals = scoreboard.getGoalsScoredByTeam("Germany");
+
+            // Assert
+            assertThat(goals).isZero();
+        }
+
+        @Test
+        void shouldReturnZeroWhenBoardIsEmpty() {
+            // Arrange
+            // Act
+            long goals = scoreboard.getGoalsScoredByTeam("Mexico");
+
+            // Assert
+            assertThat(goals).isZero();
+        }
+
+        @Test
+        void shouldRejectNullTeamName() {
+            // Arrange
+            startWithScore("Mexico", "Canada", 3, 1);
+
+            // Act
+            Throwable thrown = catchThrowable(() -> scoreboard.getGoalsScoredByTeam(null));
+
+            // Assert
+            assertThat(thrown)
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("Team name must not be null");
+        }
+
+        @Test
+        void shouldRejectNullTeamNameWhenBoardIsEmpty() {
+            // Arrange
+            // Act
+            Throwable thrown = catchThrowable(() -> scoreboard.getGoalsScoredByTeam(null));
+
+            // Assert
+            assertThat(thrown).isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"", " ", "\t", "\n"})
+        void shouldRejectBlankTeamName(String teamName) {
+            // Arrange
+            startWithScore("Mexico", "Canada", 3, 1);
+
+            // Act
+            Throwable thrown = catchThrowable(() -> scoreboard.getGoalsScoredByTeam(teamName));
+
+            // Assert
+            assertThat(thrown)
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("Team name must not be blank");
+        }
+
+        @Test
+        void shouldExcludeFinishedMatch() {
+            // Arrange
+            Match match = startWithScore("Mexico", "Canada", 3, 1);
+            scoreboard.finishMatch(match.id());
+
+            // Act
+            long goals = scoreboard.getGoalsScoredByTeam("Mexico");
+
+            // Assert
+            assertThat(goals).isZero();
+        }
+
+        @Test
+        void shouldCountOnlyMatchInProgressWhenTeamAlsoHasFinishedMatch() {
+            // Arrange
+            Match finished = startWithScore("Mexico", "Canada", 3, 1);
+            scoreboard.finishMatch(finished.id());
+            startWithScore("Mexico", "Spain", 2, 0);
+
+            // Act
+            long goals = scoreboard.getGoalsScoredByTeam("Mexico");
+
+            // Assert
+            assertThat(goals).isEqualTo(2);
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"mexico", "MEXICO", "  Mexico ", "\tmExIcO\n"})
+        void shouldIgnoreCaseAndSurroundingWhitespaceInTeamName(String teamName) {
+            // Arrange
+            startWithScore("Mexico", "Canada", 3, 1);
+
+            // Act
+            long goals = scoreboard.getGoalsScoredByTeam(teamName);
+
+            // Assert
+            assertThat(goals).isEqualTo(3);
+        }
+
+        @Test
+        void shouldReflectScoreCorrectionDownwards() {
+            // Arrange
+            Match match = startWithScore("Mexico", "Canada", 3, 1);
+            scoreboard.updateScore(match.id(), 2, 1);
+
+            // Act
+            long goals = scoreboard.getGoalsScoredByTeam("Mexico");
+
+            // Assert
+            assertThat(goals).isEqualTo(2);
+        }
+
+        @Test
+        void shouldSumGoalsAcrossSimultaneousMatchesInProgress() {
+            // Arrange
+            startWithScore("Mexico", "Canada", 3, 1);
+            startWithScore("Spain", "Mexico", 0, 4);
+
+            // Act
+            long goals = scoreboard.getGoalsScoredByTeam("Mexico");
+
+            // Assert
+            assertThat(goals).isEqualTo(7);
+        }
+
+        @Test
+        void shouldNotOverflowWhenSummingLargeScores() {
+            // Arrange
+            startWithScore("Mexico", "Canada", Integer.MAX_VALUE, 0);
+            startWithScore("Spain", "Mexico", 0, Integer.MAX_VALUE);
+
+            // Act
+            long goals = scoreboard.getGoalsScoredByTeam("Mexico");
+
+            // Assert
+            assertThat(goals).isEqualTo(2L * Integer.MAX_VALUE);
+        }
+    }
+
     private Match startWithScore(String homeTeam, String awayTeam, int homeScore, int awayScore) {
         Match match = scoreboard.startMatch(homeTeam, awayTeam);
         scoreboard.updateScore(match.id(), homeScore, awayScore);

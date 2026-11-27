@@ -11,9 +11,10 @@ Core operations:
 3. **Finish a match** in progress.
 4. **Get a summary of matches in progress**, ordered by total score (descending) and, for equal totals, by most recently started first.
 
-Additional operation (one, chosen by me):
+Additional operations:
 
 5. **Get a match by its id**, including after it has finished. See [Additional feature](#additional-feature-lookup-by-match-id).
+6. **Get the goals scored by a team** in matches in progress. See [Goals scored by a team](#goals-scored-by-a-team).
 
 ### Example scenario
 
@@ -96,6 +97,17 @@ The requirements leave several questions open. These are the answers I chose:
 
 It was introduced in its own git commit.
 
+## Goals scored by a team
+
+`long getGoalsScoredByTeam(String teamName)` returns the goals scored by a team in matches that are in progress.
+
+- Only matches in progress count; once a match finishes, its goals no longer count.
+- A team normally plays one match at a time, so the result is that match's score. The library does not enforce this, so if a team appears in several matches in progress their goals are summed.
+- Team names are trimmed and compared ignoring case.
+- A `null` or blank team name is rejected with `IllegalArgumentException`, like in the other operations. Returning `0` would be misleading because it is indistinguishable from a team that is playing a goalless draw.
+- A well-formed name of a team without a match in progress returns `0`.
+- The result is a `long`, so summing large scores cannot overflow.
+
 ## Trade-offs and future considerations
 
 - **In-memory only:** State is lost when the process stops. Persistence and distributed consistency are outside this exercise's scope.
@@ -104,7 +116,7 @@ It was introduced in its own git commit.
 - **UUID identifiers:** Convenient for independent callers and distributed systems, but less human-friendly than a domain-specific match number.
 - **No event history:** Only the latest score is stored. An audit or event stream would be appropriate for replay and correction workflows but is not required here.
 - **Single implementation behind `Scoreboard`:** The interface is kept as the library's public contract, not for speculative extension.
-- **No deletion operation:** The public API intentionally stays limited to the four required operations plus exactly one additional operation.
+- **No deletion operation:** The public API intentionally stays limited to the four required operations plus the two additional read-only queries.
 
 ## AI usage
 

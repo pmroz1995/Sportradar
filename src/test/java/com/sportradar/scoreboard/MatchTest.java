@@ -38,6 +38,80 @@ class MatchTest {
     }
 
     @Test
+    void shouldReturnHomeScoreForHomeTeam() {
+        // Arrange
+        Match match = Match.started(UUID.randomUUID(), "Mexico", "Canada", STARTED_AT).withScore(3, 1);
+
+        // Act
+        long goals = match.goalsScoredBy("Mexico");
+
+        // Assert
+        assertThat(goals).isEqualTo(3);
+    }
+
+    @Test
+    void shouldReturnAwayScoreForAwayTeam() {
+        // Arrange
+        Match match = Match.started(UUID.randomUUID(), "Mexico", "Canada", STARTED_AT).withScore(3, 1);
+
+        // Act
+        long goals = match.goalsScoredBy("Canada");
+
+        // Assert
+        assertThat(goals).isEqualTo(1);
+    }
+
+    @Test
+    void shouldReturnZeroGoalsForTeamNotInMatch() {
+        // Arrange
+        Match match = Match.started(UUID.randomUUID(), "Mexico", "Canada", STARTED_AT).withScore(3, 1);
+
+        // Act
+        long goals = match.goalsScoredBy("Spain");
+
+        // Assert
+        assertThat(goals).isZero();
+    }
+
+    @Test
+    void shouldMatchTeamNameIgnoringCase() {
+        // Arrange
+        Match match = Match.started(UUID.randomUUID(), "Mexico", "Canada", STARTED_AT).withScore(3, 1);
+
+        // Act
+        long goals = match.goalsScoredBy("cANADA");
+
+        // Assert
+        assertThat(goals).isEqualTo(1);
+    }
+
+    @Test
+    void shouldKeepReportingGoalsAfterMatchFinished() {
+        // Arrange
+        Match finished = Match.started(UUID.randomUUID(), "Mexico", "Canada", STARTED_AT)
+                .withScore(3, 1)
+                .finished();
+
+        // Act
+        long goals = finished.goalsScoredBy("Mexico");
+
+        // Assert
+        assertThat(goals).isEqualTo(3);
+    }
+
+    @Test
+    void shouldReturnZeroGoalsWhenMatchHasNullTeamNames() {
+        // Arrange
+        Match match = new Match(UUID.randomUUID(), null, null, 3, 1, MatchStatus.IN_PROGRESS, STARTED_AT);
+
+        // Act
+        long goals = match.goalsScoredBy("Mexico");
+
+        // Assert
+        assertThat(goals).isZero();
+    }
+
+    @Test
     void shouldRejectScoreUpdateWhenFinished() {
         // Arrange
         Match finished = Match.started(UUID.randomUUID(), "Mexico", "Canada", STARTED_AT).finished();

@@ -16,6 +16,10 @@ record TrackedMatch(Match match, long startSequence) {
         return match.isInProgress();
     }
 
+    long goalsScoredBy(String teamName) {
+        return match.goalsScoredBy(teamName);
+    }
+
     TrackedMatch withScore(int homeScore, int awayScore) {
         return new TrackedMatch(match.withScore(homeScore, awayScore), startSequence);
     }

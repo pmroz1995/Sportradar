@@ -79,6 +79,15 @@ public final class ScoreboardService implements Scoreboard {
         return Optional.ofNullable(matches.get(matchId)).map(TrackedMatch::match);
     }
 
+    @Override
+    public long getGoalsScoredByTeam(String teamName) {
+        String team = MatchValidator.normalizedTeamName(teamName);
+        return matches.values().stream()
+                .filter(TrackedMatch::isInProgress)
+                .mapToLong(tracked -> tracked.goalsScoredBy(team))
+                .sum();
+    }
+
     private static void requireFound(TrackedMatch tracked, UUID matchId) {
         if (tracked == null) {
             throw new NoSuchElementException(MATCH_NOT_FOUND_MESSAGE.formatted(matchId));
