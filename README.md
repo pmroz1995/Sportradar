@@ -1,6 +1,6 @@
 # Live Football World Cup Scoreboard
 
-A small Java 17 library that manages multiple simultaneous football matches. It is an in-memory component with no runtime dependencies, built as a plain Maven project.
+A small Java 17 library that manages multiple simultaneous football matches. It is an in-memory component whose core (`com.sportradar.scoreboard`) has no framework dependencies. A Spring Boot REST API (`com.sportradar.scoreboard.rest`) exposes it to scouts, who report scores, and to clients, who read them. See [REST API](#rest-api).
 
 ## Requirements covered
 
@@ -45,6 +45,13 @@ Requires JDK 17 or newer. The Maven wrapper is included, so a local Maven instal
 ```bash
 ./mvnw clean verify      # Linux / macOS
 mvnw.cmd clean verify    # Windows
+```
+
+Run the REST API (default port 8080):
+
+```bash
+./mvnw spring-boot:run   # Linux / macOS
+mvnw.cmd spring-boot:run # Windows
 ```
 
 ## Quick example
@@ -108,6 +115,38 @@ It was introduced in its own git commit.
 - A well-formed name of a team without a match in progress returns `0`.
 - The result is a `long`, so summing large scores cannot overflow.
 
+## REST API
+
+The API is designed for Richardson Maturity Model level 3: resources, HTTP verbs and status codes, and hypermedia (HAL, `application/hal+json`). Scouts and clients use the **same resources** with different verbs; nothing in the URLs is role specific. Start at the entry point `GET /api` and follow the links instead of hard-coding URLs.
+
+| Resource | URI | Verbs |
+| --- | --- | --- |
+| Entry point | `/api` | `GET` |
+| Matches in progress | `/api/matches` | `GET` summary, `POST` start a match (`201` + `Location`) |
+| A match | `/api/matches/{matchId}` | `GET` |
+| Score of a match | `/api/matches/{matchId}/score` | `GET` (clients), `PUT` replace the score (scouts) |
+| Status of a match | `/api/matches/{matchId}/status` | `PUT` `{ "status": "FINISHED" }` |
+| Goals of a team | `/api/teams/{teamName}/goals` | `GET` |
+
+Status codes: `200` success, `201` created, `400` invalid input (bad name, negative or missing score, malformed JSON or id, status other than `FINISHED`), `404` unknown match, `405` unsupported verb (with an `Allow` header), `409` the match has already finished, `415` unsupported media type. Errors are `application/problem+json`.
+
+Hypermedia drives the lifecycle: a match in progress offers `update-score` and `finish` links, and a finished match no longer does. Live responses send `Cache-Control: no-cache`.
+
+```bash
+curl http://localhost:8080/api
+curl -X POST http://localhost:8080/api/matches -H "Content-Type: application/json" \
+     -d '{"homeTeam":"Mexico","awayTeam":"Canada"}'
+curl -X PUT http://localhost:8080/api/matches/{matchId}/score -H "Content-Type: application/json" \
+     -d '{"homeScore":2,"awayScore":1}'
+curl http://localhost:8080/api/matches/{matchId}/score
+curl http://localhost:8080/api/teams/Mexico/goals
+```
+
+Notes:
+- A missing `homeScore` or `awayScore` is rejected with `400`; it never defaults to 0.
+- `PUT` replaces the score, so retries are safe. Several scouts on one match follow last-write-wins; there is no versioning.
+- There is no authentication yet. A scout-only rule for `PUT` can be added later without changing the URLs.
+
 ## Trade-offs and future considerations
 
 - **In-memory only:** State is lost when the process stops. Persistence and distributed consistency are outside this exercise's scope.
@@ -139,11 +178,19 @@ src/
     MatchValidator.java
     Scoreboard.java
     ScoreboardService.java
+    TrackedMatch.java
+  main/java/com/sportradar/scoreboard/rest/
+    Spring Boot REST layer: controllers, request/response records,
+    MatchModelAssembler (hypermedia links), RestExceptionHandler
+  main/resources/application.properties
   test/java/com/sportradar/scoreboard/
     MatchTest.java
     MutableClock.java
     ScoreboardServiceConcurrencyTest.java
     ScoreboardServiceTest.java
+  test/java/com/sportradar/scoreboard/rest/
+    Controller tests (MockMvc) and ScoreboardApiIntegrationTest,
+    which follows hypermedia links from the entry point
 mvnw
 mvnw.cmd
 pom.xml
